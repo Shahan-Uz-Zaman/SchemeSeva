@@ -18,6 +18,7 @@ import SchemeCard from "@/components/SchemeCard";
 import SchemeDrawer from "@/components/SchemeDrawer";
 import SavedDrawer from "@/components/SavedDrawer";
 import AuthModal from "@/components/AuthModal";
+import InlineAuthForm from "@/components/InlineAuthForm";
 
 import { SAMPLE_QUERIES, SCHEMES, EDU_LABEL } from "@/lib/data";
 import {
@@ -90,6 +91,8 @@ export default function Home() {
   const [savedDrawerOpen, setSavedDrawerOpen] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [user, setUser] = useState<PublicUser | null>(null);
+  const [authChecked, setAuthChecked] = useState(false); // true once /api/auth/me resolves
+  const [authPage, setAuthPage] = useState<"login" | "signup">("login");
 
   /* ── Saved schemes (persisted in DB if logged in, else localStorage) ── */
   const [savedIds, setSavedIds] = useState<string[]>([]);
@@ -104,6 +107,7 @@ export default function Home() {
           if (active && data.user) {
             setUser(data.user);
             setSavedIds(Array.isArray(data.userData?.savedIds) ? data.userData.savedIds : []);
+            setAuthChecked(true);
             return;
           }
         }
@@ -112,6 +116,7 @@ export default function Home() {
         try {
           setSavedIds(parseSavedIds(localStorage.getItem("ss-saved")));
         } catch { }
+        setAuthChecked(true); // not logged in — show login page
       }
     }
     loadSession();
@@ -139,7 +144,7 @@ export default function Home() {
   function handleAuthSuccess(loggedUser: PublicUser, userData: UserData) {
     setUser(loggedUser);
     setSavedIds(Array.isArray(userData?.savedIds) ? userData.savedIds : []);
-    addToast(`Welcome, ${loggedUser.name}!`, "success");
+    addToast(`Welcome, ${loggedUser.name}! 🎉`, "success");
   }
 
   async function handleLogout() {
@@ -487,6 +492,75 @@ export default function Home() {
     /* ═══════════════════════════════════════════════════════
        RENDER
     ═══════════════════════════════════════════════════════ */
+
+    // ── Show spinner while checking session ──────────────
+    if (!authChecked) {
+      return (
+        <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-orange-50 via-white to-green-50 dark:from-neutral-950 dark:via-neutral-900 dark:to-neutral-950">
+          <div className="flex flex-col items-center gap-4">
+            <div className="w-12 h-12 rounded-full border-4 border-orange-300 border-t-orange-600 animate-spin" />
+            <p className="text-sm text-neutral-500 dark:text-neutral-400 font-medium">Loading SchemeSeva…</p>
+          </div>
+        </div>
+      );
+    }
+
+    // ── Show login/signup page if not authenticated ──────
+    if (!user) {
+      return (
+        <div className={dark ? "dark" : ""}>
+          <div className="min-h-screen flex flex-col items-center justify-center bg-gradient-to-br from-orange-50 via-white to-green-50 dark:from-neutral-950 dark:via-neutral-900 dark:to-neutral-950 p-4">
+            {/* Brand header */}
+            <div className="mb-8 text-center">
+              <div className="flex items-center justify-center gap-2 mb-3">
+                <span className="text-4xl">🇮🇳</span>
+                <h1 className="text-4xl font-black text-neutral-900 dark:text-neutral-100 tracking-tight">
+                  Scheme<span className="text-orange-500">Seva</span>
+                </h1>
+              </div>
+              <p className="text-neutral-500 dark:text-neutral-400 text-sm max-w-xs">
+                Voice-first Indian Government Scheme Finder — speak Hindi or English to find schemes for you
+              </p>
+            </div>
+
+            {/* Auth card */}
+            <div className="w-full max-w-sm bg-white dark:bg-neutral-900 rounded-2xl shadow-xl border border-neutral-200 dark:border-neutral-800 overflow-hidden">
+              {/* Tabs */}
+              <div className="flex border-b border-neutral-200 dark:border-neutral-800">
+                {(["login", "signup"] as const).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => { setAuthPage(m); }}
+                    className={`flex-1 py-3.5 text-sm font-semibold border-b-2 transition-all ${
+                      authPage === m
+                        ? "border-orange-500 text-orange-600 dark:text-orange-400 bg-orange-50/60 dark:bg-orange-950/40"
+                        : "border-transparent text-neutral-500 hover:text-neutral-700 dark:hover:text-neutral-200"
+                    }`}
+                  >
+                    {m === "login" ? "🔑 Log In" : "✨ Sign Up"}
+                  </button>
+                ))}
+              </div>
+
+              {/* Inline auth form */}
+              <InlineAuthForm
+                mode={authPage}
+                onSuccess={(u, ud) => {
+                  handleAuthSuccess(u, ud);
+                }}
+              />
+            </div>
+
+            {/* Footer */}
+            <p className="mt-6 text-xs text-neutral-400 dark:text-neutral-600 text-center">
+              Your data is stored securely · Sessions expire in 7 days
+            </p>
+          </div>
+        </div>
+      );
+    }
+
     return (
       <div className="min-h-screen bg-neutral-50 dark:bg-neutral-950 font-sans">
         {/* Noise overlay */}
@@ -954,3 +1028,4 @@ export default function Home() {
       </div>
     );
   }
+
