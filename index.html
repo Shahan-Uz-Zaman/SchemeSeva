@@ -1,0 +1,1262 @@
+<!DOCTYPE html>
+<html lang="en" class="">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SchemeSeva – Government Scheme Finder</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            accent: {
+              50:  '#eef2ff', 100: '#e0e7ff', 200: '#c7d2fe', 300: '#a5b4fc',
+              400: '#818cf8', 500: '#6366f1', 600: '#4f46e5', 700: '#4338ca',
+              800: '#3730a3', 900: '#312e81',
+            }
+          },
+        }
+      }
+    };
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://unpkg.com/framer-motion@10.16.4/dist/framer-motion.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: 'Inter', sans-serif; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #c7d2fe; border-radius: 999px; }
+    .dark ::-webkit-scrollbar-thumb { background: #3730a3; }
+    .waveform-bar {
+      display: inline-block; width: 3px; border-radius: 999px;
+      background: #6366f1; margin: 0 1.5px;
+      animation: waveAnim 1.2s linear infinite;
+    }
+    @keyframes waveAnim {
+      0%, 100% { transform: scaleY(0.25); }
+      50% { transform: scaleY(1); }
+    }
+    .noise-overlay {
+      position: fixed; inset: 0; pointer-events: none; z-index: 9999;
+      opacity: 0.04;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    }
+    .line-clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  </style>
+</head>
+<body class="bg-neutral-50 dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 transition-colors duration-300">
+<div id="root"></div>
+
+<script type="text/babel">
+const { useState, useEffect, useRef, useCallback, useMemo } = React;
+const { AnimatePresence, motion } = window.FramerMotion;
+
+/* ══════════════════════════════════════════
+   MOCK DATA — 8 Government Schemes
+══════════════════════════════════════════ */
+const SCHEMES = [
+  {
+    id: 'pm-kisan',
+    name: 'PM-KISAN',
+    fullName: 'Pradhan Mantri Kisan Samman Nidhi',
+    ministry: 'Ministry of Agriculture & Farmers Welfare',
+    category: 'Agriculture',
+    icon: '🌾',
+    color: 'emerald',
+    summary: 'Direct income support of ₹6,000/year to small & marginal farmer families in three equal installments.',
+    benefit: '₹6,000/year (₹2,000 × 3 installments)',
+    deadline: 'Rolling — Apply anytime throughout the year',
+    eligibility: { maxAge: 99, minAge: 18, maxIncome: 200000 },
+    criteria: ['Small/marginal farmer', 'Age 18+', 'Annual income < ₹2 Lakh', 'Own agricultural land', 'Valid Aadhaar linked to bank'],
+    documents: ['Aadhaar Card', 'Land Ownership Records (Khatauni)', 'Bank Passbook / Account Details', 'Passport-size Photo', 'Mobile Number'],
+    steps: [
+      { label: 'Register on PM-KISAN Portal', desc: 'Visit pmkisan.gov.in → click "Farmers Corner" → "New Farmer Registration"' },
+      { label: 'Enter Aadhaar & State Details', desc: 'Provide your 12-digit Aadhaar number, select state, and complete OTP verification' },
+      { label: 'Upload Land Documents', desc: 'Upload Khatauni / Patta documents as proof of land ownership (PDF/JPG < 2MB)' },
+      { label: 'Link Bank Account', desc: 'Enter your IFSC code and account number for Direct Benefit Transfer (DBT)' },
+      { label: 'e-KYC & Await Approval', desc: 'Complete OTP-based e-KYC; await state government verification (7–21 working days)' },
+    ],
+    tags: ['Farmer', 'DBT', 'Income Support', 'Agriculture'],
+    link: 'https://pmkisan.gov.in',
+  },
+  {
+    id: 'ayushman',
+    name: 'Ayushman Bharat',
+    fullName: 'Pradhan Mantri Jan Arogya Yojana (PM-JAY)',
+    ministry: 'Ministry of Health & Family Welfare',
+    category: 'Health',
+    icon: '🏥',
+    color: 'rose',
+    summary: '₹5 lakh/year health insurance for secondary & tertiary care hospitalization — fully cashless at empaneled hospitals.',
+    benefit: '₹5,00,000/year per family (health cover)',
+    deadline: 'Rolling — Apply anytime',
+    eligibility: { maxAge: 99, minAge: 0, maxIncome: 100000 },
+    criteria: ['Identified under SECC/PMJAY list', 'No existing government health cover', 'All family members included', 'No cap on family size or age'],
+    documents: ['Aadhaar Card', 'Ration Card or SECC-listed ID', 'Mobile Number for OTP', 'Passport-size Photo'],
+    steps: [
+      { label: 'Check Eligibility Online', desc: 'Visit mera.pmjay.gov.in → check using Ration Card number or Aadhaar' },
+      { label: 'Locate Empaneled Hospital', desc: 'Use the PMJAY hospital locator app to find the nearest empaneled hospital' },
+      { label: 'Get Golden Card Issued', desc: 'Visit hospital help desk with Aadhaar & Ration Card; your Golden Card is issued free' },
+      { label: 'Avail Cashless Treatment', desc: 'Show Golden Card at any empaneled hospital; treatment up to ₹5L is fully cashless per year' },
+    ],
+    tags: ['Health', 'Insurance', 'BPL', 'Cashless', 'Hospitalization'],
+    link: 'https://pmjay.gov.in',
+  },
+  {
+    id: 'mudra',
+    name: 'PM Mudra Yojana',
+    fullName: 'Pradhan Mantri MUDRA Yojana (PMMY)',
+    ministry: 'Ministry of Finance',
+    category: 'Business',
+    icon: '💼',
+    color: 'amber',
+    summary: 'Collateral-free business loans from ₹50,000 to ₹10 lakh for non-farm micro & small enterprises.',
+    benefit: 'Shishu (≤₹50K) · Kishore (≤₹5L) · Tarun (≤₹10L)',
+    deadline: 'Rolling — Apply at any bank/NBFC/MFI',
+    eligibility: { maxAge: 65, minAge: 18, maxIncome: 1500000 },
+    criteria: ['Age 18–65 years', 'Non-farm micro/small business', 'No existing NPA with any bank', 'Viable business plan required'],
+    documents: ['Aadhaar Card', 'PAN Card', 'Business Plan / Proposal', 'Bank Statements (last 6 months)', 'Proof of Business (GST/trade license)', 'Passport Photo'],
+    steps: [
+      { label: 'Choose Loan Category', desc: 'Select Shishu, Kishore or Tarun based on your business funding requirement' },
+      { label: 'Approach Bank / NBFC', desc: 'Visit any PSB, RRB, MFI or NBFC with your business plan and KYC documents' },
+      { label: 'Fill MUDRA Loan Application', desc: 'Complete PMMY application form; submit with all supporting documents' },
+      { label: 'Bank Appraisal Process', desc: 'Bank evaluates business viability and creditworthiness within 5–15 working days' },
+      { label: 'Loan Disbursement', desc: 'On approval, funds disbursed to your account along with MUDRA Debit Card' },
+    ],
+    tags: ['Business', 'Loan', 'MSME', 'Collateral-Free', 'Entrepreneur'],
+    link: 'https://mudra.org.in',
+  },
+  {
+    id: 'nmms',
+    name: 'National Merit Scholarship',
+    fullName: 'National Means-cum-Merit Scholarship Scheme (NMMS)',
+    ministry: 'Ministry of Education',
+    category: 'Education',
+    icon: '🎓',
+    color: 'violet',
+    summary: '₹12,000/year scholarship for meritorious students from economically weaker sections continuing education in Class 9–12.',
+    benefit: '₹12,000/year (₹1,000/month) for 4 years',
+    deadline: 'September 30 each academic year',
+    eligibility: { maxAge: 18, minAge: 13, maxIncome: 350000 },
+    criteria: ['Class 8 passed with minimum 55% marks', 'Age between 13–18 years', 'Family income < ₹3.5 Lakh/year', 'Currently enrolled in Class 9–12 in government school'],
+    documents: ['Aadhaar Card', 'Class 8 Marksheet (55%+)', 'Family Income Certificate', 'Bank Passbook (student name)', 'School Bonafide Certificate', 'Caste Certificate (if applicable)'],
+    steps: [
+      { label: 'Register on NSP Portal', desc: 'Visit scholarships.gov.in → "New Registration" → select NMMS scholarship' },
+      { label: 'Fill Application Form', desc: 'Enter personal details, school information, family income, and bank account details' },
+      { label: 'Upload Required Documents', desc: 'Upload all documents in prescribed format (JPG/PDF, file size < 500KB each)' },
+      { label: 'Institute Verification', desc: 'Your school/college verifies your application online (must be done within 30 days)' },
+      { label: 'District Office Approval', desc: 'District Education Officer gives final approval; scholarship credited to bank account' },
+    ],
+    tags: ['Education', 'Scholarship', 'Students', 'EWS', 'Class 9-12'],
+    link: 'https://scholarships.gov.in',
+  },
+  {
+    id: 'jan-dhan',
+    name: 'Jan Dhan Yojana',
+    fullName: 'Pradhan Mantri Jan Dhan Yojana (PMJDY)',
+    ministry: 'Ministry of Finance — Department of Financial Services',
+    category: 'Banking',
+    icon: '🏦',
+    color: 'sky',
+    summary: 'Zero-balance savings bank account with RuPay debit card, ₹2 lakh accident insurance cover, and ₹10,000 overdraft facility.',
+    benefit: '₹2L accident cover · ₹10K overdraft · RuPay Card',
+    deadline: 'Rolling — Open anytime at any bank',
+    eligibility: { maxAge: 99, minAge: 10, maxIncome: 9999999 },
+    criteria: ['Indian citizen 10 years or older', 'No existing bank account (or upgrading existing)', 'Valid ID proof (Aadhaar preferred)', 'Any resident of India qualifies'],
+    documents: ['Aadhaar Card (or any valid ID proof)', 'Passport-size Photo', 'Mobile Number for OTP'],
+    steps: [
+      { label: 'Visit Nearest Bank Branch', desc: 'Go to any bank branch or Business Correspondent (BC) agent near you' },
+      { label: 'Request PMJDY Form', desc: 'Ask for Pradhan Mantri Jan Dhan Yojana account opening form; fill in personal details' },
+      { label: 'Submit KYC Documents', desc: 'Provide Aadhaar (for full KYC) or any valid ID for small account; submit with photo' },
+      { label: 'Account Activated', desc: 'Account opens instantly or within 1 working day; RuPay debit card issued in 10 days' },
+    ],
+    tags: ['Banking', 'Financial Inclusion', 'Zero Balance', 'RuPay', 'Insurance'],
+    link: 'https://pmjdy.gov.in',
+  },
+  {
+    id: 'beti-bachao',
+    name: 'Sukanya Samriddhi',
+    fullName: 'Beti Bachao Beti Padhao — Sukanya Samriddhi Yojana',
+    ministry: 'Ministry of Women & Child Development',
+    category: 'Women & Child',
+    icon: '👧',
+    color: 'pink',
+    summary: 'Government-backed savings scheme for girl children offering 8.2% interest per annum, fully tax-free on maturity.',
+    benefit: 'Sukanya Samriddhi: 8.2% p.a. + fully tax-free maturity',
+    deadline: 'Account must be opened before the girl child turns 10',
+    eligibility: { maxAge: 10, minAge: 0, maxIncome: 9999999 },
+    criteria: ['Girl child below 10 years of age', 'Indian resident / citizen', 'Minimum deposit ₹250/year', 'Maximum 2 accounts per family (1 per girl, up to 2 girls)'],
+    documents: ["Girl Child's Birth Certificate", "Parent's / Guardian's Aadhaar Card", "Parent's PAN Card", 'Passport Photo of girl child', 'Address Proof'],
+    steps: [
+      { label: 'Visit Post Office or Bank', desc: 'Go to any post office or authorized bank (SBI, HDFC, ICICI, Axis, etc.)' },
+      { label: 'Fill SSA Opening Form', desc: 'Request Sukanya Samriddhi Account (SSA) form and fill all parent + child details' },
+      { label: 'Submit Documents', desc: "Submit girl's birth certificate, parent KYC documents, and passport photos" },
+      { label: 'Make Initial Deposit', desc: 'Deposit minimum ₹250 to activate the account; maximum ₹1.5 lakh/year allowed' },
+      { label: 'Receive Passbook', desc: "Get SSA passbook; keep depositing annually until girl turns 15; account matures at 21" },
+    ],
+    tags: ['Girl Child', 'Savings', 'Education', 'Tax Benefit', 'Long-term'],
+    link: 'https://www.indiapost.gov.in',
+  },
+  {
+    id: 'pmay',
+    name: 'PM Awas Yojana',
+    fullName: 'Pradhan Mantri Awas Yojana — Urban & Rural (PMAY)',
+    ministry: 'Ministry of Housing & Urban Affairs',
+    category: 'Housing',
+    icon: '🏠',
+    color: 'orange',
+    summary: 'Interest subsidy and direct financial assistance for constructing or buying affordable homes for EWS, LIG, and MIG families.',
+    benefit: 'Subsidy ₹1.5L–₹2.67L · Credit-linked subsidy on home loans',
+    deadline: 'December 31 (current phase) — check state portal',
+    eligibility: { maxAge: 99, minAge: 18, maxIncome: 1800000 },
+    criteria: ['Must not own a pucca house anywhere in India', 'Age 18+ (eldest adult female preferred as co-owner)', 'Income: EWS (≤₹3L) / LIG (≤₹6L) / MIG-I (≤₹12L) / MIG-II (≤₹18L)', 'First-time homebuyer (no prior PMAY benefit)'],
+    documents: ['Aadhaar Card (all adult members)', 'Income Certificate', 'Property documents or allotment letter', 'Bank Account Statement (6 months)', 'Self-declaration (no pucca house owned)'],
+    steps: [
+      { label: 'Identify Income Category', desc: 'Determine your category: EWS / LIG / MIG-I / MIG-II based on annual family income' },
+      { label: 'Apply at CLSS-linked Bank', desc: 'Visit a bank or Housing Finance Company (HFC) registered under Credit Linked Subsidy Scheme' },
+      { label: 'Submit PMAY Application', desc: 'Fill PMAY form with all KYC and income documents; apply online at pmaymis.gov.in too' },
+      { label: 'Verification & Sanction', desc: 'Central/State government verifies eligibility and sanctions subsidy (30–60 days)' },
+      { label: 'Subsidy Credited to Loan', desc: 'Approved subsidy is credited directly to your home loan account, reducing EMI burden' },
+    ],
+    tags: ['Housing', 'Subsidy', 'EWS', 'LIG', 'First Home', 'Affordable'],
+    link: 'https://pmaymis.gov.in',
+  },
+  {
+    id: 'startup-seed',
+    name: 'Startup India Seed Fund',
+    fullName: 'Startup India Seed Fund Scheme (SISFS)',
+    ministry: 'DPIIT — Ministry of Commerce & Industry',
+    category: 'Business',
+    icon: '🚀',
+    color: 'indigo',
+    summary: 'Seed funding up to ₹20 lakh for concept validation and ₹50 lakh for prototype/go-to-market for DPIIT-recognized startups.',
+    benefit: '₹20L (validation) + ₹50L (prototype/market launch)',
+    deadline: 'Rolling — Apply via SISFS portal to empaneled incubators',
+    eligibility: { maxAge: 45, minAge: 21, maxIncome: 9999999 },
+    criteria: ['DPIIT-recognized startup (incorporated ≤ 2 years ago)', 'Indian-incorporated entity', 'Working on innovative product/service', 'Not received > ₹10L of government grants previously'],
+    documents: ['DPIIT Recognition Certificate', 'Certificate of Incorporation', "Founder's Aadhaar & PAN", 'Business Pitch Deck', 'Bank Account (startup entity)', 'Financial Projections'],
+    steps: [
+      { label: 'Get DPIIT Recognition', desc: 'Register at startupindia.gov.in and obtain DPIIT startup recognition certificate first' },
+      { label: 'Identify Empaneled Incubator', desc: 'Find SISFS-empaneled incubator on seedfund.startupindia.gov.in that matches your domain' },
+      { label: 'Submit Application to Incubator', desc: 'Apply via incubator portal with business plan, pitch deck, and financial projections' },
+      { label: 'Incubator Evaluation', desc: 'Present before incubator selection committee; evaluation takes 30–45 days' },
+      { label: 'Fund Disbursement in Tranches', desc: 'On approval, funds released in milestone-linked tranches directly to startup account' },
+    ],
+    tags: ['Startup', 'Seed Fund', 'DPIIT', 'Innovation', 'Entrepreneur'],
+    link: 'https://seedfund.startupindia.gov.in',
+  },
+];
+
+const SAMPLE_QUERIES = [
+  "I am a 32 year old farmer from Maharashtra with annual income of 1.5 lakh rupees. I completed class 10 education.",
+  "I am a 24 year old woman from Delhi. I want to start a small business. My income is about 3 lakh per year and I am a graduate.",
+  "My daughter is 7 years old. We live in Gujarat. I want to open an account and save for her education.",
+  "I am 45 years old from Rajasthan. My family income is 80,000 per year. We need health insurance and housing support.",
+  "I am a 19 year old student in class 11 from Tamil Nadu. Family income is 2.8 lakh per year.",
+];
+
+const STATES = [
+  'Andhra Pradesh','Arunachal Pradesh','Assam','Bihar','Chhattisgarh','Goa','Gujarat','Haryana',
+  'Himachal Pradesh','Jharkhand','Karnataka','Kerala','Madhya Pradesh','Maharashtra','Manipur',
+  'Meghalaya','Mizoram','Nagaland','Odisha','Punjab','Rajasthan','Sikkim','Tamil Nadu',
+  'Telangana','Tripura','Uttar Pradesh','Uttarakhand','West Bengal','Delhi','Jammu & Kashmir',
+];
+
+/* ══════════════════════════════════════════
+   HELPERS
+══════════════════════════════════════════ */
+function extractEntities(text) {
+  const lower = text.toLowerCase().replace(/,/g, '');
+  let age = null, income = null, state = null, education = 'any';
+
+  // Age — multiple patterns
+  const agePatterns = [
+    /(?:i am|i'm|aged?|age)\s+(?:of\s+)?(\d{1,2})\s*(?:year|yr)?/i,
+    /(\d{1,2})\s+year[s]?\s+old/i,
+    /(?:daughter|son|child|girl|boy)\s+is\s+(\d{1,2})/i,
+  ];
+  for (const p of agePatterns) {
+    const m = lower.match(p);
+    if (m) { age = parseInt(m[1]); break; }
+  }
+
+  // Income
+  const incomeLakh = lower.match(/(\d+(?:\.\d+)?)\s*lakh/i);
+  const incomeK    = lower.match(/(\d+(?:\.\d+)?)\s*(?:thousand|k\b)/i);
+  const incomeRaw  = lower.match(/(?:income|earn|salary|annual|per year)\s+(?:is|of|about|around)?\s*₹?\s*(\d{4,7})/i);
+  if (incomeLakh)   income = Math.round(parseFloat(incomeLakh[1]) * 100000);
+  else if (incomeK) income = Math.round(parseFloat(incomeK[1]) * 1000);
+  else if (incomeRaw) income = parseInt(incomeRaw[1]);
+
+  // State
+  for (const s of STATES) {
+    if (lower.includes(s.toLowerCase())) { state = s; break; }
+  }
+
+  // Education
+  if (/graduate|graduation|b\.tech|b\.sc|b\.a|bca|bcom|degree/.test(lower)) education = 'graduate';
+  else if (/12th|class 12|hsc|intermediate|plus two/.test(lower)) education = '12th';
+  else if (/10th|class 10|ssc|matriculation|matric/.test(lower)) education = '10th';
+  else if (/class 9|class 11|student|studying|school/.test(lower)) education = 'student';
+  else if (/farmer|farming|agriculture|kisan|agricultural/.test(lower)) education = 'farmer';
+
+  return { age, income, state, education };
+}
+
+function matchSchemes(entities) {
+  const { age, income } = entities;
+  return SCHEMES.map(s => {
+    let score = 0;
+    if (age !== null) {
+      if (age >= s.eligibility.minAge && age <= s.eligibility.maxAge) score += 3;
+      else score -= 3;
+    }
+    if (income !== null) {
+      if (income <= s.eligibility.maxIncome) score += 3;
+      else score -= 1;
+    }
+    // bonus for high relevance
+    if (score > 0) score += 1;
+    return { ...s, score };
+  }).filter(s => s.score > 0).sort((a, b) => b.score - a.score);
+}
+
+function formatIncome(val) {
+  if (val >= 100000) return `₹${(val / 100000).toFixed(1)}L/yr`;
+  if (val >= 1000)   return `₹${(val / 1000).toFixed(0)}K/yr`;
+  return `₹${val}/yr`;
+}
+
+const EDU_LABEL = { any: null, student: 'Student', '10th': '10th Pass', '12th': '12th Pass', graduate: 'Graduate', farmer: 'Farmer' };
+
+const COLOR_BADGE = {
+  emerald: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950 dark:text-emerald-300 dark:border-emerald-800',
+  rose:    'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950 dark:text-rose-300 dark:border-rose-800',
+  amber:   'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-800',
+  violet:  'bg-violet-50 text-violet-700 border-violet-200 dark:bg-violet-950 dark:text-violet-300 dark:border-violet-800',
+  sky:     'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950 dark:text-sky-300 dark:border-sky-800',
+  pink:    'bg-pink-50 text-pink-700 border-pink-200 dark:bg-pink-950 dark:text-pink-300 dark:border-pink-800',
+  orange:  'bg-orange-50 text-orange-700 border-orange-200 dark:bg-orange-950 dark:text-orange-300 dark:border-orange-800',
+  indigo:  'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950 dark:text-indigo-300 dark:border-indigo-800',
+};
+
+/* ══════════════════════════════════════════
+   TOAST SYSTEM
+══════════════════════════════════════════ */
+function ToastContainer({ toasts }) {
+  return (
+    <div className="fixed top-4 right-4 z-[1000] flex flex-col gap-2 pointer-events-none">
+      <AnimatePresence>
+        {toasts.map(t => (
+          <motion.div key={t.id}
+            initial={{ opacity: 0, x: 64, scale: 0.9 }}
+            animate={{ opacity: 1, x: 0, scale: 1 }}
+            exit={{ opacity: 0, x: 64, scale: 0.85 }}
+            transition={{ type: 'spring', stiffness: 300, damping: 26 }}
+            className={`pointer-events-auto flex items-center gap-3 pl-4 pr-5 py-3 rounded-xl shadow-lg border text-sm font-medium max-w-xs
+              ${t.type === 'success' ? 'bg-emerald-50 border-emerald-200 text-emerald-800 dark:bg-emerald-950 dark:border-emerald-700 dark:text-emerald-200' :
+                t.type === 'error'   ? 'bg-rose-50 border-rose-200 text-rose-800 dark:bg-rose-950 dark:border-rose-700 dark:text-rose-200' :
+                                       'bg-white border-neutral-200 text-neutral-800 dark:bg-neutral-900 dark:border-neutral-700 dark:text-neutral-200'}`}>
+            <span>{t.type === 'success' ? '✅' : t.type === 'error' ? '❌' : 'ℹ️'}</span>
+            <span>{t.message}</span>
+          </motion.div>
+        ))}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+/* ══════════════════════════════════════════
+   WAVEFORM BARS
+══════════════════════════════════════════ */
+function Waveform({ active }) {
+  const heights = [0.4, 0.75, 1, 0.55, 0.9, 0.5, 0.8, 0.45, 0.7, 0.95, 0.6, 1, 0.5, 0.75, 0.4];
+  return (
+    <div className="flex items-center justify-center gap-0.5 h-9 my-1">
+      {heights.map((h, i) => (
+        <div key={i} className="waveform-bar"
+          style={{
+            height: active ? `${h * 32}px` : '4px',
+            animationDelay: `${i * 0.08}s`,
+            animationPlayState: active ? 'running' : 'paused',
+            transition: 'height 0.35s cubic-bezier(0.4,0,0.2,1)',
+          }} />
+      ))}
+    </div>
+  );
+}
+
+/* ══════════════════════════════════════════
+   ENTITY CARD
+══════════════════════════════════════════ */
+function EntityCard({ icon, label, value, empty }) {
+  return (
+    <motion.div layout initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}
+      transition={{ type: 'spring', stiffness: 260, damping: 22 }}
+      className="flex flex-col gap-2 p-4 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-sm">
+      <div className="flex items-center gap-2 text-neutral-500 dark:text-neutral-400">
+        <span className="text-lg leading-none">{icon}</span>
+        <span className="text-[10px] font-semibold uppercase tracking-widest">{label}</span>
+      </div>
+      {value ? (
+        <p className="text-base font-semibold text-neutral-900 dark:text-neutral-100 leading-tight">{value}</p>
+      ) : (
+        <p className="text-xs text-neutral-400 dark:text-neutral-600 italic">{empty || 'Not detected'}</p>
+      )}
+    </motion.div>
+  );
+}
+
+/* ══════════════════════════════════════════
+   SCHEME CARD
+══════════════════════════════════════════ */
+function SchemeCard({ scheme, rank, onSelect, applied }) {
+  return (
+    <motion.button layout
+      initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}
+      transition={{ type: 'spring', stiffness: 260, damping: 22, delay: Math.min(rank * 0.05, 0.3) }}
+      whileHover={{ scale: 1.012, y: -2 }} whileTap={{ scale: 0.975 }}
+      onClick={() => onSelect(scheme)}
+      className="w-full text-left p-5 rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-sm hover:shadow-md hover:border-accent-300 dark:hover:border-accent-700 transition-all duration-200 group">
+      <div className="flex items-start gap-4">
+        {/* Icon */}
+        <div className={`w-12 h-12 rounded-xl flex items-center justify-center text-2xl flex-shrink-0 border ${COLOR_BADGE[scheme.color] || COLOR_BADGE.indigo}`}>
+          {scheme.icon}
+        </div>
+        {/* Content */}
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-2 flex-wrap mb-1">
+            <span className="font-semibold text-neutral-900 dark:text-neutral-100 text-sm">{scheme.name}</span>
+            {applied && (
+              <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900 dark:text-emerald-300">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block" />Applied
+              </span>
+            )}
+            <span className={`text-[10px] px-2 py-0.5 rounded-full border font-semibold uppercase tracking-wide ${COLOR_BADGE[scheme.color] || COLOR_BADGE.indigo}`}>
+              {scheme.category}
+            </span>
+          </div>
+          <p className="text-[11px] text-neutral-500 dark:text-neutral-400 mb-2 font-medium">{scheme.ministry}</p>
+          <p className="text-sm text-neutral-700 dark:text-neutral-300 leading-relaxed line-clamp-2">{scheme.summary}</p>
+          <div className="mt-3">
+            <span className="text-xs font-semibold text-accent-600 dark:text-accent-400 bg-accent-50 dark:bg-accent-950 border border-accent-200 dark:border-accent-800 px-2.5 py-1 rounded-lg">
+              {scheme.benefit}
+            </span>
+          </div>
+        </div>
+        {/* Arrow */}
+        <div className="flex-shrink-0 text-neutral-300 dark:text-neutral-700 group-hover:text-accent-500 dark:group-hover:text-accent-400 transition-colors mt-1">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+        </div>
+      </div>
+    </motion.button>
+  );
+}
+
+/* ══════════════════════════════════════════
+   SCHEME DRAWER
+══════════════════════════════════════════ */
+function SchemeDrawer({ scheme, onClose, onApply, applied, savedStep }) {
+  const [tab, setTab] = useState('overview');
+  const [step, setStep] = useState(0);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+  const [appRef] = useState(() => `SS-${Math.random().toString(36).slice(2,8).toUpperCase()}`);
+
+  useEffect(() => {
+    if (scheme) {
+      setTab('overview');
+      setSubmitted(applied || false);
+      setStep(typeof savedStep === 'number' ? savedStep : 0);
+    }
+  }, [scheme?.id]);
+
+  useEffect(() => {
+    const fn = e => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', fn);
+    return () => document.removeEventListener('keydown', fn);
+  }, [onClose]);
+
+  if (!scheme) return null;
+
+  async function handleApply() {
+    if (step < scheme.steps.length - 1) {
+      const next = step + 1;
+      setStep(next);
+      onApply(scheme.id, next);
+      return;
+    }
+    setSubmitting(true);
+    await new Promise(r => setTimeout(r, 1800));
+    setSubmitting(false);
+    setSubmitted(true);
+    onApply(scheme.id, 'done');
+  }
+
+  const tabs = [
+    { id: 'overview', label: 'Overview' },
+    { id: 'apply',    label: 'Apply' },
+    { id: 'docs',     label: 'Documents' },
+  ];
+
+  const progress = scheme.steps.length > 1 ? (step / (scheme.steps.length - 1)) * 100 : 0;
+
+  return (
+    <AnimatePresence>
+      <motion.div key="backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+        className="fixed inset-0 bg-black/40 dark:bg-black/60 backdrop-blur-[2px] z-40"
+        onClick={onClose} />
+      <motion.aside key="drawer" role="dialog" aria-modal="true"
+        initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }}
+        transition={{ type: 'spring', stiffness: 320, damping: 36 }}
+        className="fixed right-0 top-0 h-full w-full max-w-lg bg-white dark:bg-neutral-950 z-50 flex flex-col shadow-2xl overflow-hidden border-l border-neutral-200 dark:border-neutral-800">
+
+        {/* Drawer Header */}
+        <div className="flex-shrink-0 p-6 border-b border-neutral-200 dark:border-neutral-800">
+          <div className="flex items-center justify-between mb-4">
+            <button onClick={onClose}
+              className="p-2 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-500 hover:text-neutral-900 dark:hover:text-neutral-100 transition-colors"
+              aria-label="Close">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+            <div className="flex gap-2 items-center">
+              {submitted && (
+                <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-3 py-1 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900 dark:text-emerald-300">
+                  ✅ Applied
+                </span>
+              )}
+              <a href={scheme.link} target="_blank" rel="noreferrer"
+                className="text-xs px-3 py-1.5 rounded-lg border border-neutral-200 dark:border-neutral-700 text-neutral-600 dark:text-neutral-400 hover:border-accent-400 dark:hover:border-accent-500 hover:text-accent-600 dark:hover:text-accent-400 transition-all font-medium">
+                Official Site ↗
+              </a>
+            </div>
+          </div>
+          <div className="flex items-center gap-4">
+            <div className={`w-14 h-14 rounded-2xl flex items-center justify-center text-3xl flex-shrink-0 border ${COLOR_BADGE[scheme.color] || COLOR_BADGE.indigo}`}>
+              {scheme.icon}
+            </div>
+            <div className="min-w-0">
+              <h2 className="text-xl font-bold text-neutral-900 dark:text-neutral-100 leading-tight">{scheme.name}</h2>
+              <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5 leading-snug">{scheme.fullName}</p>
+            </div>
+          </div>
+        </div>
+
+        {/* Tabs */}
+        <div className="flex-shrink-0 flex border-b border-neutral-200 dark:border-neutral-800 px-6">
+          {tabs.map(t => (
+            <button key={t.id} onClick={() => setTab(t.id)}
+              className={`py-3 px-4 text-sm font-medium border-b-2 -mb-px transition-all ${tab === t.id
+                ? 'border-accent-500 text-accent-600 dark:text-accent-400'
+                : 'border-transparent text-neutral-500 hover:text-neutral-700 dark:hover:text-neutral-200'}`}>
+              {t.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Drawer Body */}
+        <div className="flex-1 overflow-y-auto">
+          <AnimatePresence mode="wait">
+            {/* ── OVERVIEW TAB ── */}
+            {tab === 'overview' && (
+              <motion.div key="ov" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} className="p-6 space-y-6">
+                <div className="p-4 rounded-xl bg-accent-50 dark:bg-accent-950 border border-accent-200 dark:border-accent-800">
+                  <p className="text-sm text-accent-700 dark:text-accent-300 leading-relaxed">{scheme.summary}</p>
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <p className="text-[10px] font-semibold uppercase tracking-widest text-neutral-400 mb-1.5">Benefit</p>
+                    <p className="text-sm font-semibold text-neutral-900 dark:text-neutral-100 leading-snug">{scheme.benefit}</p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] font-semibold uppercase tracking-widest text-neutral-400 mb-1.5">Deadline</p>
+                    <p className="text-sm text-neutral-700 dark:text-neutral-300 leading-snug">{scheme.deadline}</p>
+                  </div>
+                </div>
+                <div>
+                  <p className="text-[10px] font-semibold uppercase tracking-widest text-neutral-400 mb-3">Eligibility</p>
+                  <ul className="space-y-2">
+                    {scheme.criteria.map((c, i) => (
+                      <li key={i} className="flex items-start gap-2.5 text-sm text-neutral-700 dark:text-neutral-300">
+                        <span className="text-emerald-500 mt-0.5 flex-shrink-0 font-bold text-xs">✓</span>{c}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                <div>
+                  <p className="text-[10px] font-semibold uppercase tracking-widest text-neutral-400 mb-3">Tags</p>
+                  <div className="flex flex-wrap gap-2">
+                    {scheme.tags.map(tag => (
+                      <span key={tag} className="text-xs px-2.5 py-1 rounded-full bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-400 font-medium">{tag}</span>
+                    ))}
+                  </div>
+                </div>
+                <button onClick={() => setTab('apply')}
+                  className="w-full py-3 px-6 bg-accent-600 hover:bg-accent-700 text-white font-semibold rounded-xl transition-all shadow-sm text-sm">
+                  Apply for this Scheme →
+                </button>
+              </motion.div>
+            )}
+
+            {/* ── APPLY TAB ── */}
+            {tab === 'apply' && (
+              <motion.div key="ap" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} className="p-6 space-y-5">
+                {submitted ? (
+                  <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="flex flex-col items-center gap-5 py-10 text-center">
+                    <div className="w-20 h-20 rounded-full bg-emerald-100 dark:bg-emerald-900 flex items-center justify-center text-5xl">✅</div>
+                    <div>
+                      <h3 className="text-xl font-bold text-emerald-700 dark:text-emerald-300 mb-2">Application Submitted!</h3>
+                      <p className="text-sm text-neutral-500 dark:text-neutral-400 leading-relaxed">Your application for <strong className="text-neutral-800 dark:text-neutral-200">{scheme.name}</strong> has been recorded. Keep your documents ready for verification.</p>
+                    </div>
+                    <div className="w-full p-4 rounded-xl bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 text-left">
+                      <p className="text-[10px] text-neutral-400 font-semibold uppercase tracking-wider mb-1">Reference Number</p>
+                      <p className="text-sm font-mono font-bold text-neutral-900 dark:text-neutral-100">{appRef}</p>
+                    </div>
+                    <p className="text-xs text-neutral-400 dark:text-neutral-600">Track your application status on the official portal using this reference number.</p>
+                  </motion.div>
+                ) : (
+                  <>
+                    {/* Progress */}
+                    <div>
+                      <div className="flex items-center justify-between mb-2">
+                        <span className="text-[10px] font-semibold uppercase tracking-widest text-neutral-400">Progress</span>
+                        <span className="text-xs text-accent-600 dark:text-accent-400 font-semibold">
+                          Step {Math.min(step + 1, scheme.steps.length)} / {scheme.steps.length}
+                        </span>
+                      </div>
+                      <div className="w-full h-1.5 bg-neutral-100 dark:bg-neutral-800 rounded-full overflow-hidden">
+                        <motion.div animate={{ width: `${progress}%` }} transition={{ duration: 0.5, ease: 'easeOut' }}
+                          className="h-full bg-accent-500 rounded-full" />
+                      </div>
+                    </div>
+                    {/* Steps */}
+                    <div className="space-y-3">
+                      {scheme.steps.map((s, i) => (
+                        <motion.div key={i} layout
+                          className={`flex gap-4 p-4 rounded-xl border transition-all duration-300 ${
+                            i < step  ? 'border-emerald-200 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950' :
+                            i === step ? 'border-accent-300 bg-accent-50 dark:border-accent-700 dark:bg-accent-950 shadow-sm' :
+                                         'border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 opacity-40'}`}>
+                          <div className={`w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0 text-xs font-bold mt-0.5
+                            ${i < step  ? 'bg-emerald-500 text-white' :
+                              i === step ? 'bg-accent-500 text-white' :
+                                           'bg-neutral-200 dark:bg-neutral-700 text-neutral-500'}`}>
+                            {i < step ? '✓' : i + 1}
+                          </div>
+                          <div className="min-w-0">
+                            <p className={`text-sm font-semibold leading-snug ${
+                              i === step ? 'text-accent-700 dark:text-accent-300' :
+                              i < step   ? 'text-emerald-700 dark:text-emerald-300' :
+                                           'text-neutral-500 dark:text-neutral-500'}`}>{s.label}</p>
+                            {i <= step && <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1 leading-relaxed">{s.desc}</p>}
+                          </div>
+                        </motion.div>
+                      ))}
+                    </div>
+                    <button onClick={handleApply} disabled={submitting}
+                      className="w-full py-3.5 bg-accent-600 hover:bg-accent-700 disabled:opacity-60 text-white font-semibold rounded-xl transition-all shadow-sm flex items-center justify-center gap-2 text-sm">
+                      {submitting ? (
+                        <>
+                          <svg className="animate-spin w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                            <path d="M21 12a9 9 0 11-6-8.485" strokeLinecap="round"/>
+                          </svg>
+                          Submitting…
+                        </>
+                      ) : step < scheme.steps.length - 1 ? `Complete Step ${step + 1} & Continue →` : '🚀 Submit Application'}
+                    </button>
+                  </>
+                )}
+              </motion.div>
+            )}
+
+            {/* ── DOCUMENTS TAB ── */}
+            {tab === 'docs' && (
+              <motion.div key="dc" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} className="p-6 space-y-4">
+                <p className="text-sm text-neutral-500 dark:text-neutral-400 leading-relaxed">Keep these documents ready before starting your application. All documents should be self-attested.</p>
+                {scheme.documents.map((doc, i) => (
+                  <div key={i} className="flex items-center gap-3 p-3.5 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 hover:border-accent-200 dark:hover:border-accent-800 transition-colors">
+                    <div className="w-9 h-9 rounded-lg bg-accent-100 dark:bg-accent-950 border border-accent-200 dark:border-accent-800 flex items-center justify-center text-base flex-shrink-0">📄</div>
+                    <span className="text-sm font-medium text-neutral-800 dark:text-neutral-200 flex-1">{doc}</span>
+                    <div className="w-5 h-5 rounded-full border-2 border-neutral-200 dark:border-neutral-700 flex-shrink-0" />
+                  </div>
+                ))}
+                <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-950 border border-amber-200 dark:border-amber-800">
+                  <p className="text-xs text-amber-700 dark:text-amber-300 leading-relaxed">💡 <strong>Tip:</strong> Carry originals + 2 photocopies when visiting offices. Documents may need to be uploaded as PDF/JPG (< 2MB) on portals.</p>
+                </div>
+                <button onClick={() => setTab('apply')}
+                  className="w-full py-3 px-6 bg-accent-600 hover:bg-accent-700 text-white font-semibold rounded-xl transition-all text-sm">
+                  I'm Ready — Start Application →
+                </button>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+      </motion.aside>
+    </AnimatePresence>
+  );
+}
+
+/* ══════════════════════════════════════════
+   TRANSCRIPT LOG
+══════════════════════════════════════════ */
+function TranscriptLog({ lines, interim }) {
+  const endRef = useRef(null);
+  useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [lines, interim]);
+  if (!lines.length && !interim) return null;
+  return (
+    <div className="max-h-32 overflow-y-auto rounded-xl bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 p-3 mt-4 space-y-1">
+      {lines.map((l, i) => (
+        <motion.p key={i} initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }}
+          className={`text-xs leading-relaxed ${i === lines.length - 1 && !interim ? 'text-neutral-800 dark:text-neutral-200 font-medium' : 'text-neutral-400 dark:text-neutral-600'}`}>
+          {l}
+        </motion.p>
+      ))}
+      {interim && (
+        <p className="text-xs leading-relaxed text-accent-600 dark:text-accent-400 font-medium">
+          {interim}
+          <span className="inline-block w-1.5 h-3.5 ml-1 bg-accent-500 animate-pulse align-middle rounded-sm" />
+        </p>
+      )}
+      <div ref={endRef} />
+    </div>
+  );
+}
+
+/* ══════════════════════════════════════════
+   MAIN APP
+══════════════════════════════════════════ */
+function App() {
+  /* ── Preferences ── */
+  const [dark, setDark] = useState(() => {
+    const s = localStorage.getItem('ss-dark');
+    return s !== null ? s === 'true' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+  });
+  const [noise, setNoise] = useState(false);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', dark);
+    localStorage.setItem('ss-dark', dark);
+  }, [dark]);
+
+  /* ── Voice / Input ── */
+  const [inputMode,  setInputMode]  = useState('voice');
+  const [recording,  setRecording]  = useState(false);
+  const [transcript, setTranscript] = useState('');
+  const [txLines,    setTxLines]    = useState([]);
+  const [interimText, setInterimText] = useState('');
+  const [speechLang, setSpeechLang] = useState('en-IN');
+  const [manualText, setManualText] = useState('');
+  const timers = useRef([]);
+  const recognitionRef = useRef(null);
+  const finalTranscriptRef = useRef('');
+
+  /* ── Entities & Results ── */
+  const [entities,   setEntities]   = useState({ age: null, income: null, state: null, education: 'any' });
+  const [hasResult,  setHasResult]  = useState(false);
+  const [schemes,    setSchemes]    = useState([]);
+  const [filterCat,  setFilterCat]  = useState('All');
+  const [searchQ,    setSearchQ]    = useState('');
+
+  /* ── Selected Scheme (Drawer) ── */
+  const [selected, setSelected] = useState(null);
+
+  /* ── Applications (persisted) ── */
+  const [apps, setApps] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('ss-apps') || '{}'); } catch { return {}; }
+  });
+  useEffect(() => { localStorage.setItem('ss-apps', JSON.stringify(apps)); }, [apps]);
+
+  /* ── Toasts ── */
+  const [toasts, setToasts] = useState([]);
+  const addToast = useCallback((msg, type = 'info') => {
+    const id = Date.now() + Math.random();
+    setToasts(t => [...t, { id, message: msg, type }]);
+    setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), 3500);
+  }, []);
+
+  /* ── Process Input ── */
+  function processInput(text) {
+    const e = extractEntities(text);
+    setEntities(e);
+    const matched = matchSchemes(e);
+    setSchemes(matched);
+    setHasResult(true);
+    setFilterCat('All');
+    setSearchQ('');
+    addToast(`Found ${matched.length} matching scheme${matched.length !== 1 ? 's' : ''} for you!`, 'success');
+  }
+
+  /* ── Real-time Voice Recognition (Web Speech API) ── */
+  function startRealVoice() {
+    if (recording) return;
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRec) {
+      addToast("Live mic speech-to-text isn't supported in this browser. Running demo simulation.", 'info');
+      simulateVoice();
+      return;
+    }
+    try {
+      const recognition = new SpeechRec();
+      recognition.lang = speechLang;
+      recognition.continuous = true;
+      recognition.interimResults = true;
+
+      finalTranscriptRef.current = '';
+      setTxLines([]);
+      setInterimText('');
+      setTranscript('');
+      setRecording(true);
+      recognitionRef.current = recognition;
+
+      recognition.onresult = (event) => {
+        let interim = '';
+        let newlyFinal = '';
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const res = event.results[i];
+          const text = res[0].transcript;
+          if (res.isFinal) newlyFinal += text + ' ';
+          else interim += text;
+        }
+        if (newlyFinal.trim()) {
+          finalTranscriptRef.current = (finalTranscriptRef.current + ' ' + newlyFinal).trim();
+          setTxLines(prev => [...prev, newlyFinal.trim()]);
+          setTranscript(finalTranscriptRef.current);
+          const e = extractEntities(finalTranscriptRef.current);
+          setEntities(e);
+          setSchemes(matchSchemes(e));
+          setHasResult(true);
+        }
+        setInterimText(interim.trim());
+      };
+
+      recognition.onerror = (event) => {
+        if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+          addToast('Microphone permission denied. Please allow mic access or use sample queries.', 'error');
+        } else if (event.error !== 'aborted' && event.error !== 'no-speech') {
+          addToast(`Voice error: ${event.error}`, 'error');
+        }
+        setRecording(false);
+        setInterimText('');
+      };
+
+      recognition.onend = () => {
+        setRecording(false);
+        setInterimText('');
+        const full = finalTranscriptRef.current.trim();
+        if (full) {
+          setTranscript(full);
+          processInput(full);
+        }
+      };
+
+      recognition.start();
+    } catch {
+      setRecording(false);
+      addToast('Could not start microphone. Running demo simulation.', 'error');
+      simulateVoice();
+    }
+  }
+
+  /* ── Voice Simulation ── */
+  function simulateVoice(idx) {
+    if (recording) return;
+    const sample = SAMPLE_QUERIES[idx ?? Math.floor(Math.random() * SAMPLE_QUERIES.length)];
+    setRecording(true);
+    setTxLines([]);
+    setInterimText('');
+    setTranscript('');
+    timers.current.forEach(clearTimeout);
+    timers.current = [];
+
+    const words = sample.split(' ');
+    const CHUNK = 5;
+    const chunks = [];
+    for (let i = 0; i < words.length; i += CHUNK) chunks.push(words.slice(i, i + CHUNK).join(' '));
+
+    chunks.forEach((chunk, i) => {
+      const t = setTimeout(() => {
+        setTxLines(prev => {
+          const next = [...prev];
+          if (!next.length) return [chunk];
+          const last = next[next.length - 1];
+          if (last.split(' ').length < 10) { next[next.length - 1] = last + ' ' + chunk; return next; }
+          return [...next, chunk];
+        });
+      }, i * 420);
+      timers.current.push(t);
+    });
+
+    const done = setTimeout(() => {
+      setRecording(false);
+      setTranscript(sample);
+      processInput(sample);
+    }, chunks.length * 420 + 350);
+    timers.current.push(done);
+  }
+
+  function stopRecording() {
+    timers.current.forEach(clearTimeout);
+    if (recognitionRef.current) {
+      try { recognitionRef.current.stop(); } catch {}
+      recognitionRef.current = null;
+    }
+    setRecording(false);
+    setInterimText('');
+  }
+
+  function handleManualSubmit(e) {
+    e.preventDefault();
+    if (!manualText.trim()) return;
+    setTranscript(manualText.trim());
+    setTxLines([manualText.trim()]);
+    processInput(manualText.trim());
+  }
+
+  function handleReset() {
+    timers.current.forEach(clearTimeout);
+    setRecording(false);
+    setTranscript('');
+    setTxLines([]);
+    setManualText('');
+    setEntities({ age: null, income: null, state: null, education: 'any' });
+    setSchemes([]);
+    setHasResult(false);
+    setSelected(null);
+  }
+
+  function handleApply(id, step) {
+    setApps(prev => ({ ...prev, [id]: step }));
+    if (step === 'done') {
+      addToast('🎉 Application submitted successfully!', 'success');
+    } else {
+      addToast(`Step completed — keep going!`, 'success');
+    }
+  }
+
+  /* ── Filtered schemes ── */
+  const categories = useMemo(() => ['All', ...new Set(schemes.map(s => s.category))], [schemes]);
+  const displayed  = useMemo(() => {
+    let list = filterCat === 'All' ? schemes : schemes.filter(s => s.category === filterCat);
+    if (searchQ.trim()) {
+      const q = searchQ.toLowerCase();
+      list = list.filter(s => s.name.toLowerCase().includes(q) || s.summary.toLowerCase().includes(q) || s.tags.some(t => t.toLowerCase().includes(q)));
+    }
+    return list;
+  }, [schemes, filterCat, searchQ]);
+
+  const appliedCount = Object.values(apps).filter(v => v === 'done').length;
+
+  return (
+    <div className="min-h-screen bg-neutral-50 dark:bg-neutral-950 font-sans selection:bg-accent-200 dark:selection:bg-accent-800">
+      {noise && <div className="noise-overlay" />}
+      <ToastContainer toasts={toasts} />
+
+      {/* ───────── NAV ───────── */}
+      <nav className="sticky top-0 z-30 bg-white/80 dark:bg-neutral-950/80 backdrop-blur-md border-b border-neutral-200 dark:border-neutral-800">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-accent-500 to-accent-700 flex items-center justify-center shadow-sm">
+              <span className="text-white text-sm font-black tracking-tighter">SS</span>
+            </div>
+            <div className="flex items-baseline gap-2">
+              <span className="font-black text-neutral-900 dark:text-neutral-100 text-lg leading-none">SchemeSeva</span>
+              <span className="hidden sm:inline text-xs text-neutral-400 dark:text-neutral-600">Gov. Scheme Finder</span>
+            </div>
+          </div>
+          <div className="flex items-center gap-1.5">
+            {appliedCount > 0 && (
+              <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-100 dark:bg-emerald-900 text-emerald-700 dark:text-emerald-300">
+                {appliedCount} applied
+              </span>
+            )}
+            <button onClick={() => setNoise(n => !n)} title={noise ? 'Disable ambient noise' : 'Enable ambient noise'}
+              className={`p-2 rounded-lg text-base transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center ${noise ? 'bg-amber-100 dark:bg-amber-900 text-amber-600 dark:text-amber-300' : 'text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800'}`}>
+              {noise ? '🔊' : '🔇'}
+            </button>
+            <button onClick={() => setDark(d => !d)} title="Toggle dark mode"
+              className="p-2 rounded-lg text-base text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center">
+              {dark ? '☀️' : '🌙'}
+            </button>
+          </div>
+        </div>
+      </nav>
+
+      <main className="max-w-5xl mx-auto px-4 sm:px-6 py-10 space-y-10">
+
+        {/* ───────── HERO (pre-search) ───────── */}
+        {!hasResult && (
+          <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} className="text-center pt-6 pb-2">
+            <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-semibold bg-accent-100 dark:bg-accent-950 text-accent-700 dark:text-accent-300 border border-accent-200 dark:border-accent-800 mb-5">
+              <span className="w-1.5 h-1.5 rounded-full bg-accent-500 animate-pulse" />
+              AI-Powered · 8 Schemes · Voice-First
+            </span>
+            <h1 className="text-4xl sm:text-5xl font-black text-neutral-900 dark:text-neutral-100 leading-tight tracking-tight mb-4">
+              Find the right<br />
+              <span className="text-accent-600 dark:text-accent-400">government scheme</span><br />
+              for you
+            </h1>
+            <p className="text-lg text-neutral-500 dark:text-neutral-400 max-w-lg mx-auto leading-relaxed">
+              Speak or type your profile — age, income, location — and our AI instantly matches you with eligible schemes, documents needed, and step-by-step guidance.
+            </p>
+            <div className="mt-8 flex flex-wrap justify-center gap-3">
+              {['🌾 Agriculture','🏥 Health','💼 Business','🎓 Education','🏠 Housing','🏦 Banking'].map(c => (
+                <span key={c} className="text-sm px-4 py-2 rounded-full border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 text-neutral-600 dark:text-neutral-400 font-medium shadow-sm">
+                  {c}
+                </span>
+              ))}
+            </div>
+          </motion.div>
+        )}
+
+        {/* ───────── INPUT SECTION ───────── */}
+        <motion.div layout className="bg-white dark:bg-neutral-900 rounded-2xl border border-neutral-200 dark:border-neutral-800 shadow-sm overflow-hidden">
+          {/* Mode Tabs */}
+          <div className="flex border-b border-neutral-200 dark:border-neutral-800">
+            {[['voice', '🎙️', 'Voice Input'], ['text', '⌨️', 'Text Input']].map(([m, ic, lbl]) => (
+              <button key={m} onClick={() => setInputMode(m)}
+                className={`flex-1 flex items-center justify-center gap-2 py-4 text-sm font-semibold transition-all border-b-2 ${inputMode === m
+                  ? 'text-accent-600 dark:text-accent-400 bg-accent-50 dark:bg-accent-950 border-accent-500'
+                  : 'text-neutral-500 hover:text-neutral-700 dark:hover:text-neutral-200 border-transparent'}`}>
+                <span>{ic}</span><span>{lbl}</span>
+              </button>
+            ))}
+          </div>
+
+          <div className="p-6">
+            <AnimatePresence mode="wait">
+              {/* ── VOICE MODE ── */}
+              {inputMode === 'voice' && (
+                <motion.div key="voice" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="space-y-6">
+                  <div className="flex flex-col items-center gap-5 py-4">
+                    <motion.button
+                      onClick={recording ? stopRecording : startRealVoice}
+                      whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.93 }}
+                      className={`relative w-24 h-24 rounded-full flex items-center justify-center transition-colors shadow-xl
+                        ${recording ? 'bg-rose-500 hover:bg-rose-600' : 'bg-accent-600 hover:bg-accent-700'}`}>
+                      {recording && (
+                        <>
+                          <span className="absolute inset-0 rounded-full bg-rose-400 animate-ping opacity-20" />
+                          <span className="absolute -inset-2 rounded-full border-2 border-rose-400 opacity-40 animate-pulse" />
+                        </>
+                      )}
+                      <span className="text-4xl relative z-10">{recording ? '⏹' : '🎙️'}</span>
+                    </motion.button>
+                    <div className="text-center space-y-1.5">
+                      <p className="text-sm font-semibold text-neutral-700 dark:text-neutral-300">
+                        {recording ? 'Listening live… tap to stop & match' : 'Tap mic to speak in real time'}
+                      </p>
+                      {recording && <Waveform active={recording} />}
+                      {!recording && (
+                        <div className="flex items-center justify-center gap-2 pt-1">
+                          <label htmlFor="speech-lang" className="text-xs text-neutral-400 dark:text-neutral-600">Language:</label>
+                          <select id="speech-lang" value={speechLang} onChange={e => setSpeechLang(e.target.value)}
+                            className="text-xs px-2 py-1 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-950 text-neutral-700 dark:text-neutral-300 focus:outline-none focus:border-accent-400">
+                            <option value="en-IN">English (India)</option>
+                            <option value="en-US">English (US)</option>
+                            <option value="hi-IN">Hindi (India)</option>
+                          </select>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Sample queries */}
+                  <div>
+                    <p className="text-[10px] font-semibold uppercase tracking-widest text-neutral-400 dark:text-neutral-600 mb-3">Sample Queries</p>
+                    <div className="space-y-2">
+                      {SAMPLE_QUERIES.map((q, i) => (
+                        <motion.button key={i} whileHover={{ x: 4 }} disabled={recording}
+                          onClick={() => simulateVoice(i)}
+                          className="w-full text-left text-xs px-4 py-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-950 text-neutral-600 dark:text-neutral-400 hover:border-accent-300 dark:hover:border-accent-700 hover:text-accent-700 dark:hover:text-accent-300 disabled:opacity-40 disabled:cursor-not-allowed transition-all leading-relaxed">
+                          <span className="font-mono text-neutral-300 dark:text-neutral-700 mr-2">{String(i+1).padStart(2,'0')}</span>
+                          "{q}"
+                        </motion.button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <TranscriptLog lines={txLines} interim={interimText} />
+
+                  {hasResult && (
+                    <div className="flex justify-end pt-1">
+                      <button onClick={handleReset} className="text-xs text-neutral-400 hover:text-rose-500 dark:hover:text-rose-400 transition-colors font-medium">
+                        ✕ Reset & start over
+                      </button>
+                    </div>
+                  )}
+                </motion.div>
+              )}
+
+              {/* ── TEXT MODE ── */}
+              {inputMode === 'text' && (
+                <motion.div key="text" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                  <form onSubmit={handleManualSubmit} className="space-y-4">
+                    <div>
+                      <label className="text-[10px] font-semibold uppercase tracking-widest text-neutral-400 dark:text-neutral-600 block mb-2">
+                        Describe your profile in plain language
+                      </label>
+                      <textarea value={manualText} onChange={e => setManualText(e.target.value)}
+                        placeholder="e.g. I am a 28 year old woman from Kerala. I completed graduation and my annual income is 2 lakh rupees. I want to start a small business."
+                        rows={4}
+                        className="w-full px-4 py-3 rounded-xl border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-950 text-sm text-neutral-800 dark:text-neutral-200 placeholder-neutral-400 dark:placeholder-neutral-600 focus:outline-none focus:border-accent-400 dark:focus:border-accent-500 focus:ring-2 focus:ring-accent-100 dark:focus:ring-accent-900 resize-none transition-all leading-relaxed" />
+                    </div>
+                    <div className="flex gap-3">
+                      <button type="submit"
+                        className="flex-1 py-3 px-6 bg-accent-600 hover:bg-accent-700 text-white font-semibold rounded-xl transition-all shadow-sm text-sm">
+                        Find My Schemes →
+                      </button>
+                      {hasResult && (
+                        <button type="button" onClick={handleReset}
+                          className="py-3 px-4 rounded-xl border border-neutral-200 dark:border-neutral-700 text-sm font-semibold text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-all">
+                          Reset
+                        </button>
+                      )}
+                    </div>
+                  </form>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+        </motion.div>
+
+        {/* ───────── ENTITIES ───────── */}
+        <AnimatePresence>
+          {hasResult && (
+            <motion.section key="entities" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
+              <div className="flex items-center justify-between mb-4">
+                <div>
+                  <h2 className="text-base font-bold text-neutral-900 dark:text-neutral-100">Extracted Profile</h2>
+                  <p className="text-xs text-neutral-500 mt-0.5">NLP-detected from your {inputMode === 'voice' ? 'voice' : 'text'} input</p>
+                </div>
+                <div className="flex items-center gap-1.5 text-xs text-emerald-600 dark:text-emerald-400 font-semibold">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />Analyzed
+                </div>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <EntityCard icon="🎂" label="Age" value={entities.age ? `${entities.age} years` : null} empty="Not mentioned" />
+                <EntityCard icon="💰" label="Income" value={entities.income ? formatIncome(entities.income) : null} empty="Not mentioned" />
+                <EntityCard icon="📍" label="State" value={entities.state} empty="Not mentioned" />
+                <EntityCard icon="🎓" label="Education" value={EDU_LABEL[entities.education]} empty="Not specified" />
+              </div>
+              {transcript && (
+                <div className="mt-3 p-4 rounded-xl bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800">
+                  <p className="text-[10px] font-semibold uppercase tracking-widest text-neutral-400 mb-1.5">Your Input</p>
+                  <p className="text-sm text-neutral-700 dark:text-neutral-300 leading-relaxed italic">"{transcript}"</p>
+                </div>
+              )}
+            </motion.section>
+          )}
+        </AnimatePresence>
+
+        {/* ───────── RESULTS ───────── */}
+        <AnimatePresence>
+          {hasResult && (
+            <motion.section key="results" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="space-y-5">
+              {/* Header row */}
+              <div className="flex flex-col sm:flex-row sm:items-center gap-4 justify-between">
+                <div>
+                  <h2 className="text-base font-bold text-neutral-900 dark:text-neutral-100 flex items-center gap-2">
+                    Matching Schemes
+                    <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-accent-100 dark:bg-accent-950 text-accent-700 dark:text-accent-300 border border-accent-200 dark:border-accent-800">
+                      {displayed.length}
+                    </span>
+                  </h2>
+                  <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">Sorted by eligibility match · Click any card for details & apply</p>
+                </div>
+                {/* Search */}
+                <div className="relative flex-shrink-0">
+                  <input value={searchQ} onChange={e => setSearchQ(e.target.value)}
+                    placeholder="Search schemes…"
+                    className="w-full sm:w-52 pl-9 pr-3 py-2.5 rounded-xl border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-sm text-neutral-800 dark:text-neutral-200 placeholder-neutral-400 focus:outline-none focus:border-accent-400 focus:ring-2 focus:ring-accent-100 dark:focus:ring-accent-900 transition-all" />
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                  </span>
+                </div>
+              </div>
+
+              {/* Category filter pills */}
+              {categories.length > 2 && (
+                <div className="flex gap-2 flex-wrap">
+                  {categories.map(cat => (
+                    <button key={cat} onClick={() => setFilterCat(cat)}
+                      className={`text-xs px-3.5 py-1.5 rounded-full font-semibold transition-all border min-h-[32px] ${filterCat === cat
+                        ? 'bg-accent-600 text-white border-accent-600 shadow-sm'
+                        : 'border-neutral-200 dark:border-neutral-700 text-neutral-600 dark:text-neutral-400 hover:border-accent-300 dark:hover:border-accent-700 bg-white dark:bg-neutral-900'}`}>
+                      {cat}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {/* Grid or empty */}
+              {displayed.length === 0 ? (
+                <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-center py-16 border border-dashed border-neutral-200 dark:border-neutral-800 rounded-2xl">
+                  <p className="text-4xl mb-3">🔍</p>
+                  <p className="text-neutral-600 dark:text-neutral-400 font-semibold mb-1">No schemes match</p>
+                  <p className="text-sm text-neutral-400 dark:text-neutral-600">Try a different search or category filter</p>
+                  <button onClick={() => { setSearchQ(''); setFilterCat('All'); }}
+                    className="mt-4 text-sm text-accent-600 dark:text-accent-400 hover:underline font-medium">Clear filters</button>
+                </motion.div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {displayed.map((s, i) => (
+                    <SchemeCard key={s.id} scheme={s} rank={i} onSelect={setSelected} applied={apps[s.id] === 'done'} />
+                  ))}
+                </div>
+              )}
+            </motion.section>
+          )}
+        </AnimatePresence>
+
+        {/* ───────── APPLIED SUMMARY ───────── */}
+        {Object.values(apps).some(v => v === 'done') && (
+          <motion.section layout initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}
+            className="p-5 rounded-2xl bg-emerald-50 dark:bg-emerald-950 border border-emerald-200 dark:border-emerald-800">
+            <h3 className="text-sm font-bold text-emerald-800 dark:text-emerald-200 mb-3">✅ Applied Schemes ({appliedCount})</h3>
+            <div className="flex flex-wrap gap-2">
+              {Object.entries(apps).filter(([,v]) => v === 'done').map(([id]) => {
+                const s = SCHEMES.find(x => x.id === id);
+                return s ? (
+                  <button key={id} onClick={() => setSelected(s)}
+                    className="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full bg-white dark:bg-emerald-900 border border-emerald-200 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300 font-semibold hover:border-emerald-400 transition-colors">
+                    {s.icon} {s.name}
+                  </button>
+                ) : null;
+              })}
+            </div>
+          </motion.section>
+        )}
+
+        {/* ───────── FOOTER ───────── */}
+        <footer className="text-center py-8 border-t border-neutral-200 dark:border-neutral-800">
+          <p className="text-xs text-neutral-400 dark:text-neutral-600">
+            SchemeSeva is a demo application. Data is sourced from public government scheme portals for educational purposes only.
+          </p>
+          <p className="text-xs text-neutral-300 dark:text-neutral-800 mt-1">© 2026 SchemeSeva · Made for Digital India 🇮🇳</p>
+        </footer>
+      </main>
+
+      {/* ───────── SCHEME DRAWER ───────── */}
+      <SchemeDrawer
+        scheme={selected}
+        onClose={() => setSelected(null)}
+        onApply={handleApply}
+        applied={apps[selected?.id] === 'done'}
+        savedStep={typeof apps[selected?.id] === 'number' ? apps[selected?.id] : 0}
+      />
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>
